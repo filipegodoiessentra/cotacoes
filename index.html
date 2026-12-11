@@ -573,27 +573,33 @@
                         }
                     }
 
-                    // --- FILTRO DE DATAS MAIS ROBUSTO ---
+                    // --- FILTRO DE DATAS CORRIGIDO (FUSO HORÁRIO + FORMATOS) ---
                     if (dataCriacao) {
                         let dataLinha = null;
-                        if (dataCriacao instanceof Date) { 
-                            dataLinha = dataCriacao; 
+                        if (dataCriacao instanceof Date) {
+                            dataLinha = new Date(dataCriacao.getTime() + dataCriacao.getTimezoneOffset() * 60000);
+                            dataLinha.setHours(12, 0, 0, 0);
                         } else if (typeof dataCriacao === 'string') {
-                            const p = dataCriacao.split(/[\/\-]/); 
+                            const p = dataCriacao.trim().split(/[\/\-]/);
                             if (p.length >= 3) {
-                                let ano = p[2].substring(0,4);
-                                if (ano.length === 2) ano = "20" + ano; 
-                                
-                                let mes = parseInt(p[1], 10);
-                                let dia = parseInt(p[0], 10);
-                                if (mes > 12) { 
-                                    mes = parseInt(p[0], 10);
-                                    dia = parseInt(p[1], 10);
+                                let ano, mes, dia;
+                                if (p[0].length === 4) { // Formato AAAA-MM-DD
+                                    ano = parseInt(p[0], 10);
+                                    mes = parseInt(p[1], 10);
+                                    dia = parseInt(p[2].substring(0, 2), 10);
+                                } else { // Formato DD/MM/AAAA
+                                    ano = p[2].substring(0, 4);
+                                    if (ano.length === 2) ano = "20" + ano;
+                                    mes = parseInt(p[1], 10);
+                                    dia = parseInt(p[0], 10);
+                                    if (mes > 12) { [mes, dia] = [dia, mes]; }
                                 }
                                 dataLinha = new Date(ano, mes - 1, dia, 12, 0, 0);
                             }
                         } else if (typeof dataCriacao === 'number') {
-                             dataLinha = new Date(Math.round((dataCriacao - 25569) * 86400 * 1000));
+                            const d = new Date(Math.round((dataCriacao - 25569) * 86400 * 1000));
+                            dataLinha = new Date(d.getTime() + d.getTimezoneOffset() * 60000);
+                            dataLinha.setHours(12, 0, 0, 0);
                         }
 
                         if (dataLinha instanceof Date && !isNaN(dataLinha)) {
@@ -729,7 +735,11 @@
             } catch (error) {
                 console.error(error);
                 statusMsg.style.color = 'red';
-                statusMsg.textContent = "Erro ao processar. Verifique os ficheiros e tente novamente.";
+                if (error.name === 'NotReadableError') {
+                    statusMsg.textContent = "Erro de leitura: feche as planilhas no Excel, recarregue a página (F5) e selecione os arquivos novamente.";
+                } else {
+                    statusMsg.textContent = "Erro ao processar: " + error.message;
+                }
                 btnProcess.disabled = false;
             }
         });
